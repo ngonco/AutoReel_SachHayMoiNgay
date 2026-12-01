@@ -225,7 +225,7 @@ python -X utf8 build_onefile.py
 - Không có AI ngữ nghĩa để chọn clip theo ý câu, không có TTS; chọn clip theo quy tắc đã chốt.
 - Vị trí mặt là gợi ý từ ảnh mẫu; người dùng cần xem toàn reel trước khi xuất.
 - V10 không dựng cả Reel khi xem nháp. Footage mới cần chuẩn bị proxy một lần; CPU/RAM/đĩa và độ phân giải nguồn ảnh hưởng thời gian. Nháp trực tiếp có thể khác nhẹ chuyển cảnh/màu so với Full HD.
-- Cache chưa tự dọn, job chưa có hủy/tự tiếp tục render sau restart; lượt giữ chỗ của tiến trình đã thoát được trả lại. Chỉ xóa cache khi không có render; session_state và footage_usage là dữ liệu bền vững, không phải cache.
+- Cache tự dọn khi khởi động app nếu tổng dung lượng vượt 500 MB (xem mục Tự động dọn cache bên dưới); job chưa có hủy/tự tiếp tục render sau restart; lượt giữ chỗ của tiến trình đã thoát được trả lại. Chỉ xóa cache khi không có render (`reel_export.lock` rảnh); `session_state`, `footage_usage`, `quote_download_history`, `export_queue` là dữ liệu bền vững, không phải cache.
 - Kho clip hỏng được bỏ qua trong scan; clip người dùng chọn trực tiếp bị lỗi sẽ báo rõ.
 - Nguồn ngoài chọn qua picker được nhớ đường dẫn và đăng ký trong kho lượt; không tự copy file vào dự án. Nếu nguồn bị di chuyển/xóa, cần chọn lại.
 - Không có kiểm thử UI tự động ở CI; cần clip thật cho kiểm thử tích hợp. File kết quả kiểm tra thực tế ở VERIFICATION.md.
@@ -347,3 +347,11 @@ Random footage excludes the current clip and ineligible choices. Manual ineligib
 - Xuất video sau adds the current plan's actual footage and music to a snapshot; further changes while the editor banner is active update that item via serialized autosave. Sửa loads the saved payload; Kết thúc sửa or navigating to another quote saves and detaches. Editing an exported item puts it back in pending. Adding while attached updates the same ID. App-close beacon attempts to flush captured edits; explicit save errors remain visible.
 - POST /api/batch_render now exports ONLY the persistent list's pending/error entries (HTTP400 if none), never the Sheet catalog. JobManager.batch_queue preserves per-item manual choices/imports; worker builds a fresh plan immediately before each item, reserves/validates/commits footage as usual, continues after item errors, and records done/error individually. Existing JobManager.batch for CLI/history callers remains compatible and keeps its original behavior.
 - Batch outputs stay in output_videos. Queue done is independent of QuoteDownloadHistory/downloaded state. Completed entries are skipped on subsequent runs; mutation is blocked while claimed. Rendering uses the existing shared renderer and export mutex. verify_v15.py uses only isolated synthetic media/workspaces.
+
+
+## Tự động dọn cache khi vượt quá 500 MB (2026-12-01)
+
+- `core/cache_cleanup.py`: `cleanup_cache(workspace_dir, max_bytes=500 MiB, target_bytes=350 MiB)` chạy một lần khi khởi động trong `app.py` `main()` (cả UI, headless và `--batch`).
+- Phạm vi đo và dọn: `.cache/` (trừ `.cache/quotes/` chứa `google_sheet.json`) và `assets/thumbnails/` (trừ `video_cache.json`). Bỏ qua mọi file `.lock`, `.tmp`, `.part`, `.partial` và không đụng tới `quote_download_history.json`, `footage_usage.json`, `session_state.json`, `draft_recovery.json`, `footage_browser.json`, `export_queue.json`, `output_videos/`.
+- Khi tổng dung lượng vượt 500 MB, xóa theo thứ tự cũ nhất trước (`max(mtime_ns, atime_ns)`) cho tới khi còn <= 350 MB và dọn thư mục rỗng trong `.cache/`. Nếu `reel_export.lock` hoặc `cache_cleanup.lock` đang bị phiên khác giữ (`timeout=0`), bỏ qua an toàn để không cản trở export đang chạy.
+- Kiểm tra: `tests/test_cache_cleanup.py` (4/4 đạt), toàn bộ `unittest` (93/93 đạt), và kiểm chứng `AutoReelSachHay_v16.exe` qua `Mo_App_Auto_Reel.vbs` trên `--workspace` riêng.

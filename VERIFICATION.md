@@ -1,3 +1,12 @@
+# Tự động dọn cache khi vượt 500 MB (2026-12-01)
+
+- `python -X utf8 -m unittest tests/test_cache_cleanup.py -v`: **4/4 test đạt** (dưới ngưỡng không xóa, vượt ngưỡng xóa cũ nhất trước về 350 MB, giữ nguyên `.cache/quotes/`, `video_cache.json`, `.tmp`, `quote_download_history.json`, `footage_usage.json`, `session_state.json`, `export_queue.json`, `output_videos/`, bỏ qua khi `reel_export.lock` đang bận).
+- `python -X utf8 -m unittest discover -s tests -v`: **93/93 test đạt** (87,91s).
+- Build `python -X utf8 build_onefile.py` thành công: **AutoReelSachHay_v16.exe**.
+- Kiểm chứng bản EXE mới qua `wscript.exe Mo_App_Auto_Reel.vbs --headless --no-sheet-sync --workspace <isolated> --port 18891` với 520 MB cache giả lập + `quote_download_history.json`: `old1.mp4` (160 MB) và `old_thumb.jpg` (120 MB) bị xóa, `old2.mp4` (140 MB) và `new1.png` (100 MB) được giữ lại (tổng 240 MB <= 350 MB), `/api/health` trả `multi-scene-v13` và `/api/download_history` giữ nguyên câu đạo lý đã tải.
+
+---
+
 # V13 — Điều chỉnh cỡ chữ, số dòng, viền và hai mép mờ (2026-10-29)
 
 - **83/83 test Python đạt** (89,42s), **6 bộ kiểm tra Node đạt**. Bao gồm5 dòng đầy đủ có dấu tiếng Việt; 28/48/80px ×2/5/8 dòng; khung giữ đáy y1581 và nở lên; mask trên/dưới độc lập/cả hai0; lưu riêng thông số chữ cuộn; so khớp pixel giữa tile ghép và raster liên tục với cỡ80/viền16/blur24 để phát hiện đứt viền.

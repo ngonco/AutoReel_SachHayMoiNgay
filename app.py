@@ -40,6 +40,7 @@ from core.export_queue import ExportQueue, FootagePreferences
 from core.jobs import JobManager
 from core.downloads import SaveVideoService
 from core.video_library import VideoLibraryService
+from core.cache_cleanup import cleanup_cache
 
 video_detector = None
 jobs = None
@@ -329,6 +330,17 @@ def main():
         sys.stdout = open(logs / 'console.log', 'a', encoding='utf-8')
     if sys.stderr is None:
         sys.stderr = sys.stdout
+    try:
+        cache_stats = cleanup_cache(BASE_DIR)
+        if cache_stats.get('deleted_count'):
+            logging.info(
+                'Startup cache cleanup removed %d files (%.1f MB -> %.1f MB)',
+                cache_stats['deleted_count'],
+                cache_stats['total_before'] / (1024 * 1024),
+                cache_stats['total_after'] / (1024 * 1024),
+            )
+    except Exception as exc:
+        logging.warning('Startup cache cleanup failed: %s', exc)
     video_detector = VideoDetector(BASE_DIR)
     jobs = JobManager(BASE_DIR)
     downloads = SaveVideoService(BASE_DIR)
